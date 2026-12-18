@@ -241,6 +241,26 @@ impl Canvas {
         width
     }
 
+    /// Draw one character scaled so its ink fills a `w` x `h` rectangle centred on (cx, cy).
+    /// `max_stretch` limits how much wider than its natural proportions it may become (1.0 = never
+    /// distort; ~1.3 lets round letters fill a square box). The glyph is rasterised at a quantised
+    /// size so an animated `w`/`h` does not thrash the atlas.
+    pub fn glyph_fit(&mut self, ctx: &mut dyn RenderingBackend, font: usize, ch: char, cx: f32, cy: f32, w: f32, h: f32, col: Color, max_stretch: f32) {
+        if h < 2.0 || w < 2.0 {
+            return;
+        }
+        let px = (((h / 0.72) / 8.0).round() * 8.0).max(16.0);
+        let g = self.glyph(ctx, font, ch, px);
+        if g.w <= 0.0 || g.h <= 0.0 {
+            return;
+        }
+        let aspect = g.w / g.h;
+        let tw = (aspect * h * max_stretch).min(w);
+        let (x0, y0) = (cx - tw * 0.5, cy - h * 0.5);
+        let (u0, v0, u1, v1) = (g.uv[0], g.uv[1], g.uv[2], g.uv[3]);
+        self.quad(ctx, x0, y0, x0 + tw, y0 + h, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], col, [0.0, 0.0, 0.0, 1.0], [0.0; 4]);
+    }
+
     pub fn flush(&mut self, ctx: &mut dyn RenderingBackend) {
         if self.verts.is_empty() {
             return;
