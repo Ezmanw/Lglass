@@ -162,25 +162,28 @@ void main(){
   float s = max(-d, 0.0);
   float bezel = max(u_a.z * dpi, 1.0);
   float press = u_c.w;
-  bezel *= (1.0 + 0.25*press);
+  bezel *= (1.0 + 0.18*press);
   float t = clamp(s / bezel, 0.0, 1.0);
 
-  // Convex-squircle height profile: h = (1-(1-t)^4)^(1/4)
+  // Convex-squircle height profile h = (1-(1-t)^4)^(1/4): vertical wall at the rim, flat in the middle.
   float omt = 1.0 - t;
   float o4 = omt*omt*omt*omt;
   float h = pow(max(1.0 - o4, 1e-4), 0.25);
   float slope = omt*omt*omt * pow(max(1.0 - o4, 1e-3), -0.75);
-  slope = min(slope, 9.0);
-  float H = bezel * 0.85;
+  slope = min(slope, 14.0);
+  float H = bezel * 1.1;
   float zs = H * slope / bezel;
   vec3 N = normalize(vec3(g * zs, 1.0));
   vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / u_b.x);
-  float depth = bezel * (0.55 + 0.9*h) * u_c.x;
-  vec2 disp = (R.xy / max(-R.z, 0.2)) * depth;
-  // refraction is only meaningful inside the shape
+  // light travels through the slab before reaching the backdrop: thicker lens -> more displacement
+  float depth = bezel * (0.85 + 1.6*h) * u_c.x * (1.0 + 0.35*press);
+  // Apple's bezel pulls the surroundings *into* the rim: sample from just outside the edge.
+  vec2 disp = -(R.xy / max(-R.z, 0.25)) * depth;
+  float dl = length(disp);
+  float dmax = bezel * 1.25 * max(u_c.x, 0.0001);
+  disp *= min(1.0, dmax / max(dl, 1e-4));
   disp *= step(d, 0.5);
 
-  // magnification about the nearest shape's centre
   vec2 cen = u_rect[0].xy;
   if (u_shp[0].z > 0.5) cen = (u_rect[0].xy + u_rect[0].zw) * 0.5;
   float mag = u_b.y;
@@ -191,8 +194,8 @@ void main(){
   vec3 col;
   if (u_b.w > 0.0005) {
     float k = u_b.w;
-    vec2 qr = p + disp*(1.0 + k*4.0);
-    vec2 qb = p + disp*(1.0 - k*4.0);
+    vec2 qr = p + disp*(1.0 + k*5.0);
+    vec2 qb = p + disp*(1.0 - k*5.0);
     qr = cen + (qr - cen)/mag;
     qb = cen + (qb - cen)/mag;
     col = vec3(mips(toUV(qr), bl).r, mips(toUV(q), bl).g, mips(toUV(qb), bl).b);
@@ -200,30 +203,30 @@ void main(){
     col = mips(toUV(q), bl);
   }
 
-  // colour grading + tint
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, u_d.x) * u_d.y;
   col = mix(col, u_tint.rgb, u_tint.a);
 
-  // lighting
   vec2 L = vec2(cos(u_c.z), sin(u_c.z));
   float facing = dot(g, L);
-  float rimW = max(1.25 * dpi, 1.0);
-  float rim = 0.65*exp(-s/rimW) + 0.35*exp(-s/(rimW*6.0));
-  float spec = rim * (pow(clamp(facing, 0.0, 1.0), 1.1) + 0.5*pow(clamp(-facing, 0.0, 1.0), 1.1));
-  spec *= u_c.y * (1.0 + 0.8*press);
-  float fres = pow(1.0 - t, 3.0) * u_d.w;
-  col += vec3(spec) * (0.8 + 0.2*col);
-  col = mix(col, vec3(1.0), fres * 0.22 * (1.0 + press));
-  col += vec3(0.07 * press);
+  // lens body: faint light pooling toward the lit side, slight darkening on the far inner edge
+  float edgeBand = exp(-s / (bezel * 0.55));
+  col += vec3(0.10) * clamp(facing, 0.0, 1.0) * edgeBand * u_c.y;
+  col *= 1.0 - 0.10 * clamp(-facing, 0.0, 1.0) * edgeBand * u_c.y;
+  // crisp rim: hairline + short falloff, strongest facing the light, weaker on the opposite side
+  float w1 = max(0.9 * dpi, 0.8);
+  float rim = exp(-s / w1) * 0.85 + exp(-s / (w1 * 4.5)) * 0.22;
+  float spec = rim * (pow(clamp(facing, 0.0, 1.0), 1.4) * 1.0 + pow(clamp(-facing, 0.0, 1.0), 1.4) * 0.55 + 0.10);
+  spec *= u_c.y * (1.0 + 0.7*press);
+  col += vec3(spec) * (0.85 + 0.15*lum);
+  col = mix(col, vec3(1.0), pow(1.0 - t, 4.0) * u_d.w * 0.5);
+  col += vec3(0.05 * press);
 
-  // pointer glow
   if (u_touch.w > 0.0) {
     vec2 tp = (p - u_touch.xy) / max(u_touch.z, 1.0);
-    col += vec3(exp(-dot(tp,tp)*1.6) * u_touch.w * 0.30);
+    col += vec3(exp(-dot(tp,tp)*1.6) * u_touch.w * 0.22);
   }
 
-  // border
   if (u_bw.x > 0.0) {
     float bw = u_bw.x * dpi;
     float line = 1.0 - smoothstep(0.0, 0.75, abs(s - bw*0.5) - bw*0.5 + 0.35);
@@ -231,9 +234,10 @@ void main(){
     col = mix(col, u_bcol.rgb, line * u_bcol.a * dirk);
   }
 
-  // grain
-  col += (hash(p + fract(u_d.z*1000.0)) - 0.5) * (u_d.z + 0.004);
+  col += (hash(p + fract(u_d.z*1000.0)) - 0.5) * (u_d.z + 0.003);
 
+  float op = u_shadow.w;
+  cover *= op; sh *= op;
   float a = cover + (1.0 - cover) * sh;
   gl_FragColor = vec4(col * cover, a);
 }"#;

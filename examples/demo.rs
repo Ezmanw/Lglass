@@ -64,12 +64,18 @@ impl EventHandler for Demo {
         self.r.begin_scene(&mut *self.ctx, [0.0; 3]);
         self.r.backdrop(&mut *self.ctx, &bd);
         self.c.begin(wf, hf);
-        // sharp content for the glass to bend
-        for i in 0..14 {
-            let x = wf * (0.08 + 0.065 * i as f32);
-            self.c.text(&mut *self.ctx, 1, 34.0 * dpi, x, hf * 0.5, "Aa", [1.0, 1.0, 1.0, 0.9], Align::Center);
+        // sharp, high-contrast content for the glass to bend
+        let words = ["Photos", "Music", "Maps", "Weather", "Wallet", "Safari", "Notes", "Clock"];
+        for row in 0..9 {
+            let y = hf * (0.06 + 0.105 * row as f32);
+            self.c.rrect(&mut *self.ctx, wf * 0.5, y + 22.0 * dpi, wf * 0.9, 3.0 * dpi, 1.5, [1.0, 1.0, 1.0, 0.35]);
+            for i in 0..7 {
+                let x = wf * (0.1 + 0.13 * i as f32);
+                let col = [[1.0, 0.85, 0.2, 1.0], [0.4, 0.9, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]][(row + i) % 3];
+                self.c.text(&mut *self.ctx, 1, 20.0 * dpi, x, y, words[(row * 3 + i) % 8], col, Align::Center);
+            }
         }
-        self.c.text(&mut *self.ctx, 1, 64.0 * dpi, wf * 0.5, hf * 0.22, "Lglass", [1.0, 1.0, 1.0, 0.95], Align::Center);
+        self.c.text(&mut *self.ctx, 1, 64.0 * dpi, wf * 0.5, hf * 0.14, "Lglass", [1.0, 1.0, 1.0, 1.0], Align::Center);
         self.c.flush(&mut *self.ctx);
         self.r.end_pass(&mut *self.ctx);
 

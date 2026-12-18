@@ -301,7 +301,7 @@ impl GlassRenderer {
                 c: [m.refraction, m.specular, m.light_angle, g.press],
                 d: [m.saturation, m.brightness, m.noise, m.fresnel],
                 tint: m.tint,
-                shadow: [m.shadow[0], m.shadow[1], m.shadow[2], 0.0],
+                shadow: [m.shadow[0], m.shadow[1], m.shadow[2], g.opacity],
                 bw: [m.border_w, m.border_dir, 0.0, 0.0],
                 bcol: m.border,
                 touch: g.touch,
@@ -327,7 +327,7 @@ impl GlassRenderer {
             }
             // Default bezel: as wide as the thinnest feature allows (capped) — scaled to dpi in shader.
             if m.bezel <= 0.0 {
-                u.a[2] = (min_bezel / dpi).min(26.0).max(2.0);
+                u.a[2] = (min_bezel / dpi * 0.62).min(30.0).max(2.0);
             } else {
                 u.a[2] = m.bezel.min(min_bezel / dpi);
             }

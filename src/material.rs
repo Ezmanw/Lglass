@@ -96,16 +96,16 @@ impl Material {
             ior: 1.5,
             refraction: 1.0,
             magnify: 1.0,
-            blur: 0.18,
-            dispersion: 0.025,
-            tint: if dark { [0.08, 0.09, 0.12, 0.20] } else { [1.0, 1.0, 1.0, 0.16] },
-            saturation: 1.35,
-            brightness: if dark { 1.0 } else { 1.04 },
-            specular: 0.95,
+            blur: 0.045,
+            dispersion: 0.012,
+            tint: if dark { [0.05, 0.06, 0.09, 0.10] } else { [1.0, 1.0, 1.0, 0.07] },
+            saturation: 1.18,
+            brightness: if dark { 1.02 } else { 1.03 },
+            specular: 1.0,
             light_angle: std::f32::consts::PI * 1.25,
-            fresnel: 0.35,
+            fresnel: 0.10,
             noise: 0.0,
-            shadow: [if dark { 0.34 } else { 0.20 }, 10.0, 22.0],
+            shadow: [if dark { 0.28 } else { 0.16 }, 6.0, 16.0],
             border_w: 0.0,
             border: [1.0, 1.0, 1.0, 0.0],
             border_dir: 1.0,
@@ -208,14 +208,20 @@ pub struct Glass {
     pub press: f32,
     /// Pointer glow (x, y, radius px, strength).
     pub touch: [f32; 4],
+    /// Overall opacity 0..1 (fade in/out).
+    pub opacity: f32,
 }
 
 impl Glass {
     pub fn new(shape: Shape, material: Material) -> Self {
-        Self { shapes: vec![shape], material, press: 0.0, touch: [0.0; 4] }
+        Self { shapes: vec![shape], material, press: 0.0, touch: [0.0; 4], opacity: 1.0 }
     }
     pub fn merged(shapes: &[Shape], material: Material) -> Self {
-        Self { shapes: shapes.iter().take(4).cloned().collect(), material, press: 0.0, touch: [0.0; 4] }
+        Self { shapes: shapes.iter().take(4).cloned().collect(), material, press: 0.0, touch: [0.0; 4], opacity: 1.0 }
+    }
+    pub fn opacity(mut self, o: f32) -> Self {
+        self.opacity = o.clamp(0.0, 1.0);
+        self
     }
     pub fn press(mut self, p: f32) -> Self {
         self.press = p;
