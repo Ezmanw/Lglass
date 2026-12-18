@@ -171,16 +171,17 @@ void main(){
   float h = pow(max(1.0 - o4, 1e-4), 0.25);
   float slope = omt*omt*omt * pow(max(1.0 - o4, 1e-3), -0.75);
   slope = min(slope, 14.0);
-  float H = bezel * 1.1;
+  // Documented model (kube.io "Liquid Glass in the Browser"): convex-squircle surface, Snell's law at
+  // the top face, ray travels through (surface height + glass thickness) to the backdrop plane.
+  float H = bezel;
   float zs = H * slope / bezel;
   vec3 N = normalize(vec3(g * zs, 1.0));
   vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / u_b.x);
-  // light travels through the slab before reaching the backdrop: thicker lens -> more displacement
-  float depth = bezel * (0.85 + 1.6*h) * u_c.x * (1.0 + 0.35*press);
-  // Apple's bezel pulls the surroundings *into* the rim: sample from just outside the edge.
-  vec2 disp = -(R.xy / max(-R.z, 0.25)) * depth;
+  float travel = (h * H + bezel * 0.55) * u_c.x * (1.0 + 0.3*press);
+  // convex surfaces keep the rays inside the shape: sample from inward of the rim
+  vec2 disp = (R.xy / max(-R.z, 0.2)) * travel;
   float dl = length(disp);
-  float dmax = bezel * 1.25 * max(u_c.x, 0.0001);
+  float dmax = bezel * 1.15 * max(u_c.x, 0.0001);
   disp *= min(1.0, dmax / max(dl, 1e-4));
   disp *= step(d, 0.5);
 
@@ -209,16 +210,13 @@ void main(){
 
   vec2 L = vec2(cos(u_c.z), sin(u_c.z));
   float facing = dot(g, L);
-  // lens body: faint light pooling toward the lit side, slight darkening on the far inner edge
-  float edgeBand = exp(-s / (bezel * 0.55));
-  col += vec3(0.10) * clamp(facing, 0.0, 1.0) * edgeBand * u_c.y;
-  col *= 1.0 - 0.10 * clamp(-facing, 0.0, 1.0) * edgeBand * u_c.y;
-  // crisp rim: hairline + short falloff, strongest facing the light, weaker on the opposite side
-  float w1 = max(0.9 * dpi, 0.8);
-  float rim = exp(-s / w1) * 0.85 + exp(-s / (w1 * 4.5)) * 0.22;
-  float spec = rim * (pow(clamp(facing, 0.0, 1.0), 1.4) * 1.0 + pow(clamp(-facing, 0.0, 1.0), 1.4) * 0.55 + 0.10);
-  spec *= u_c.y * (1.0 + 0.7*press);
-  col += vec3(spec) * (0.85 + 0.15*lum);
+  // rim light: confined to the bezel edge; intensity follows |n . L| (both lit sides, as Apple's)
+  float w1 = max(1.0 * dpi, 0.8);
+  float rim = exp(-s / w1) * 0.9 + exp(-s / (w1 * 5.0)) * 0.18;
+  float spec = rim * pow(abs(facing), 1.6) * u_c.y * (1.0 + 0.6*press);
+  // highlight picks up the backdrop's colour (the documented "specular saturation")
+  vec3 hl = mix(vec3(1.0), clamp(col * 2.2 + 0.25, 0.0, 1.0), 0.25);
+  col += hl * spec;
   col = mix(col, vec3(1.0), pow(1.0 - t, 4.0) * u_d.w * 0.5);
   col += vec3(0.05 * press);
 
