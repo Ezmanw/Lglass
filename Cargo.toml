@@ -12,7 +12,7 @@ default = ["gpu"]
 gpu = ["dep:miniquad", "dep:fontdue"]
 
 [dependencies]
-miniquad = { version = "0.4.11", optional = true }
+miniquad = { version = "0.4.11", optional = true, features = ["log-impl"] }
 fontdue = { version = "0.9", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
