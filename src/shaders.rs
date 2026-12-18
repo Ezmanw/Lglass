@@ -211,14 +211,13 @@ void main(){
   vec2 L = vec2(cos(u_c.z), sin(u_c.z));
   float facing = dot(g, L);
   // rim light: confined to the bezel edge; intensity follows |n . L| (both lit sides, as Apple's)
-  float w1 = max(1.15 * dpi, 0.9);
-  float rim = exp(-s / w1) * 0.95 + exp(-s / (w1 * 6.0)) * 0.26;
-  float spec = rim * pow(abs(facing), 1.6) * u_c.y * (1.0 + 0.6*press);
-  // highlight picks up the backdrop's colour (the documented "specular saturation")
-  vec3 hl = mix(vec3(1.0), clamp(col * 2.2 + 0.25, 0.0, 1.0), 0.25);
-  col += hl * spec;
+  // Real Liquid Glass is quiet: a ~1px hairline rim, brightest toward the light, no gloss or inner glow.
+  float w1 = max(0.8 * dpi, 0.7);
+  float rim = exp(-s / w1) + 0.05 * exp(-s / (w1 * 7.0));
+  float spec = rim * (0.30 + 0.70 * pow(abs(facing), 1.3)) * u_c.y * (1.0 + 0.4*press);
+  col += vec3(spec);
   col = mix(col, vec3(1.0), pow(1.0 - t, 4.0) * u_d.w * 0.5);
-  col += vec3(0.05 * press);
+  col += vec3(0.025 * press);
 
   if (u_touch.w > 0.0) {
     vec2 tp = (p - u_touch.xy) / max(u_touch.z, 1.0);
