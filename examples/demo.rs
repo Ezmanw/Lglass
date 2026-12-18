@@ -54,11 +54,11 @@ impl EventHandler for Demo {
         let m_ = (self.mouse.0, self.mouse.1);
         let bd = BackdropParams {
             time: self.t,
-            base: [0.05, 0.07, 0.16],
-            blobs: [[0.95, 0.30, 0.55, 0.9], [0.20, 0.55, 1.0, 0.95], [0.35, 0.95, 0.70, 0.8], [1.0, 0.75, 0.25, 0.8]],
+            base: [0.012, 0.055, 0.038],
+            blobs: [[0.03, 0.30, 0.18, 0.95], [0.05, 0.38, 0.23, 0.9], [0.02, 0.21, 0.16, 0.9], [0.09, 0.32, 0.13, 0.7]],
             blob_size: 0.42,
             motion: 1.0,
-            grid: 0.10,
+            grid: 0.0,
             parallax: [0.0, 0.0],
         };
         self.r.begin_scene(&mut *self.ctx, [0.0; 3]);
