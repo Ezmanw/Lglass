@@ -112,6 +112,12 @@ impl SpringRect {
         self.c.set(r[0], r[1]);
         self.s.set(r[2], r[3]);
     }
+    pub fn set_cfg(&mut self, cfg: SpringCfg) {
+        self.c.x.cfg = cfg;
+        self.c.y.cfg = cfg;
+        self.s.x.cfg = cfg;
+        self.s.y.cfg = cfg;
+    }
     pub fn snap(&mut self, r: [f32; 4]) {
         self.c.snap(r[0], r[1]);
         self.s.snap(r[2], r[3]);
