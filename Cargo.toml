@@ -1,0 +1,24 @@
+[package]
+name = "lglass"
+version = "0.1.0"
+edition = "2021"
+description = "Lglass: a from-scratch, physically based 'liquid glass' renderer + spring/motion toolkit in Rust (OpenGL / GLES / WebGL via miniquad)."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Ezmanw/Lglass"
+
+[features]
+default = ["gpu"]
+# GPU renderer, 2D canvas, text. Disable for just springs/materials/motion.
+gpu = ["dep:miniquad", "dep:fontdue"]
+
+[dependencies]
+miniquad = { version = "0.4.11", optional = true }
+fontdue = { version = "0.9", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+png = "0.17"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
