@@ -18,22 +18,30 @@ struct U {
     res: [f32; 2],
 }
 
+/// An RGBA colour, each channel 0..1.
 pub type Color = [f32; 4];
 
+/// Colour from a `0xRRGGBB` hex value (opaque).
 pub fn rgba(hex: u32) -> Color {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0, 1.0]
 }
+/// Multiply a colour's alpha by `a`.
 pub fn alpha(c: Color, a: f32) -> Color {
     [c[0], c[1], c[2], c[3] * a]
 }
+/// Linear blend of two colours.
 pub fn lerp_c(a: Color, b: Color, t: f32) -> Color {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]
 }
 
+/// Horizontal text alignment about the anchor x.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Align {
+    /// Anchor is the left edge.
     Left,
+    /// Anchor is the centre.
     Center,
+    /// Anchor is the right edge.
     Right,
 }
 
@@ -50,6 +58,7 @@ struct Glyph {
 const ATLAS: u32 = 1024;
 const MAX_QUADS: usize = 6000;
 
+/// Batched 2D drawing (SDF shapes, lines, text) into the current render pass.
 pub struct Canvas {
     pipe: Pipeline,
     vb: BufferId,
@@ -64,6 +73,7 @@ pub struct Canvas {
 }
 
 impl Canvas {
+    /// Create the canvas with the given TTF/OTF font files (a `font` argument elsewhere is an index into this list).
     pub fn new(ctx: &mut dyn RenderingBackend, fonts: &[&[u8]]) -> Self {
         let shader = ctx
             .new_shader(
@@ -112,6 +122,7 @@ impl Canvas {
         Self { pipe, vb, ib, atlas, verts: Vec::new(), fonts, cache: HashMap::new(), shelf: (1, 1, 0), res: [1.0, 1.0], clip: None }
     }
 
+    /// Start a batch for a `w` x `h` target and discard anything queued before.
     pub fn begin(&mut self, w: f32, h: f32) {
         self.res = [w, h];
         self.verts.clear();
@@ -134,9 +145,11 @@ impl Canvas {
         let loc = [[-hw - m, -hh - m], [hw + m, -hh - m], [hw + m, hh + m], [-hw - m, hh + m]];
         self.quad(ctx, cx - hw - m, cy - hh - m, cx + hw + m, cy + hh + m, loc, col, [hw, hh, r.min(hw.min(hh)), 0.0], [0.0; 4]);
     }
+    /// Filled circle.
     pub fn circle(&mut self, ctx: &mut dyn RenderingBackend, cx: f32, cy: f32, r: f32, col: Color) {
         self.rrect(ctx, cx, cy, r * 2.0, r * 2.0, r, col);
     }
+    /// Rounded-rectangle outline of thickness `thick`.
     pub fn stroke(&mut self, ctx: &mut dyn RenderingBackend, cx: f32, cy: f32, w: f32, h: f32, r: f32, thick: f32, col: Color) {
         let (hw, hh) = (w * 0.5, h * 0.5);
         let m = 2.0 + thick;
@@ -212,6 +225,7 @@ impl Canvas {
         g
     }
 
+    /// Width of `s` in pixels at size `px`.
     pub fn measure(&mut self, ctx: &mut dyn RenderingBackend, font: usize, px: f32, s: &str) -> f32 {
         s.chars().map(|c| self.glyph(ctx, font, c, px).adv).sum()
     }
@@ -279,6 +293,7 @@ impl Canvas {
         self.quad(ctx, x0, y0, x0 + tw, y0 + h, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], col, [0.0, 0.0, 0.0, 1.0], [0.0; 4]);
     }
 
+    /// Submit everything queued since `begin` (also happens automatically when a batch fills).
     pub fn flush(&mut self, ctx: &mut dyn RenderingBackend) {
         if self.verts.is_empty() {
             return;

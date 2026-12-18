@@ -2,6 +2,7 @@
 //! `Spring(response:dampingFraction:)` is: `response` is the (undamped) period in
 //! seconds, `damping` is the damping ratio (1 = critical, <1 = overshoots).
 
+/// Spring tuning in Apple's terms: `response` is the period in seconds, `damping` the damping ratio (1 = critical).
 #[derive(Clone, Copy, Debug)]
 pub struct SpringCfg {
     pub response: f32,
@@ -9,6 +10,7 @@ pub struct SpringCfg {
 }
 
 impl SpringCfg {
+    /// Build a configuration from a response time and damping ratio.
     pub const fn new(response: f32, damping: f32) -> Self {
         Self { response, damping }
     }
@@ -26,6 +28,7 @@ impl SpringCfg {
     pub const ROPE: Self = Self::new(0.55, 0.16);
 }
 
+/// A single damped spring chasing `target`.
 #[derive(Clone, Copy, Debug)]
 pub struct Spring {
     pub x: f32,
@@ -35,14 +38,17 @@ pub struct Spring {
 }
 
 impl Spring {
+    /// A spring at rest at `x`.
     pub fn new(x: f32, cfg: SpringCfg) -> Self {
         Self { x, v: 0.0, target: x, cfg }
     }
+    /// Jump to `x` instantly, with no velocity.
     pub fn snap(&mut self, x: f32) {
         self.x = x;
         self.target = x;
         self.v = 0.0;
     }
+    /// Set the value the spring moves toward.
     pub fn set(&mut self, t: f32) {
         self.target = t;
     }
@@ -50,6 +56,7 @@ impl Spring {
     pub fn impulse(&mut self, dv: f32) {
         self.v += dv;
     }
+    /// Advance by `dt` seconds. Sub-steps internally, so large time steps stay stable.
     pub fn step(&mut self, dt: f32) {
         let w = std::f32::consts::TAU / self.cfg.response.max(1e-3);
         let k = w * w;
@@ -63,11 +70,13 @@ impl Spring {
             self.x += self.v * h;
         }
     }
+    /// True when the spring has effectively stopped on its target.
     pub fn settled(&self) -> bool {
         (self.x - self.target).abs() < 1e-3 && self.v.abs() < 1e-2
     }
 }
 
+/// Two springs, one per axis.
 #[derive(Clone, Copy, Debug)]
 pub struct Spring2 {
     pub x: Spring,
@@ -75,24 +84,30 @@ pub struct Spring2 {
 }
 
 impl Spring2 {
+    /// Both axes at rest at (`x`, `y`).
     pub fn new(x: f32, y: f32, cfg: SpringCfg) -> Self {
         Self { x: Spring::new(x, cfg), y: Spring::new(y, cfg) }
     }
+    /// Set both targets.
     pub fn set(&mut self, x: f32, y: f32) {
         self.x.set(x);
         self.y.set(y);
     }
+    /// Jump both axes instantly.
     pub fn snap(&mut self, x: f32, y: f32) {
         self.x.snap(x);
         self.y.snap(y);
     }
+    /// Advance both axes.
     pub fn step(&mut self, dt: f32) {
         self.x.step(dt);
         self.y.step(dt);
     }
+    /// Current position.
     pub fn pos(&self) -> (f32, f32) {
         (self.x.x, self.y.x)
     }
+    /// Current velocity.
     pub fn vel(&self) -> (f32, f32) {
         (self.x.v, self.y.v)
     }
@@ -101,31 +116,38 @@ impl Spring2 {
 /// Spring-driven rectangle (cx, cy, w, h).
 #[derive(Clone, Copy, Debug)]
 pub struct SpringRect {
+    /// A spring-driven rectangle: centre and size.
     pub c: Spring2,
     pub s: Spring2,
 }
 impl SpringRect {
+    /// Start at `r` = [cx, cy, w, h].
     pub fn new(r: [f32; 4], cfg: SpringCfg) -> Self {
         Self { c: Spring2::new(r[0], r[1], cfg), s: Spring2::new(r[2], r[3], cfg) }
     }
+    /// Set the target rectangle.
     pub fn set(&mut self, r: [f32; 4]) {
         self.c.set(r[0], r[1]);
         self.s.set(r[2], r[3]);
     }
+    /// Change the spring tuning of all four components (for example to disable bounce).
     pub fn set_cfg(&mut self, cfg: SpringCfg) {
         self.c.x.cfg = cfg;
         self.c.y.cfg = cfg;
         self.s.x.cfg = cfg;
         self.s.y.cfg = cfg;
     }
+    /// Jump to `r` instantly.
     pub fn snap(&mut self, r: [f32; 4]) {
         self.c.snap(r[0], r[1]);
         self.s.snap(r[2], r[3]);
     }
+    /// Advance all four components.
     pub fn step(&mut self, dt: f32) {
         self.c.step(dt);
         self.s.step(dt);
     }
+    /// Current rectangle [cx, cy, w, h].
     pub fn get(&self) -> [f32; 4] {
         [self.c.x.x, self.c.y.x, self.s.x.x, self.s.y.x]
     }

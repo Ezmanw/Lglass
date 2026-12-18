@@ -5,6 +5,7 @@
 //! On desktops there is no sensor, so a *virtual* device is simulated from pointer/keys
 //! (`virtual_tilt`, `virtual_shake`) so the interaction is still fully usable.
 
+/// A shake or flick detected by [`Motion`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Launch {
     /// Normalised screen-space direction of the throw.
@@ -13,6 +14,7 @@ pub struct Launch {
     pub strength: f32,
 }
 
+/// Gravity and shake detection from a gyro/accelerometer, with a virtual device for desktops.
 #[derive(Clone, Debug)]
 pub struct Motion {
     /// Smoothed gravity in screen space (x right, y down), magnitude ~1 when fully tilted.
@@ -24,6 +26,7 @@ pub struct Motion {
     raw_g: [f32; 2],
     prev_a: [f32; 2],
     cool: f32,
+    /// True once a real sensor has delivered a sample (otherwise the virtual tilt is used).
     pub pending: Option<Launch>,
     virt: [f32; 2],
 }
@@ -35,6 +38,7 @@ impl Default for Motion {
 }
 
 impl Motion {
+    /// A fresh state: no gravity, no pending launch.
     pub fn new() -> Self {
         Self { gravity: [0.0, 0.0], accel: [0.0; 2], has_sensor: false, raw_g: [0.0; 2], prev_a: [0.0; 2], cool: 0.0, pending: None, virt: [0.0; 2] }
     }
@@ -71,6 +75,7 @@ impl Motion {
         self.pending = Some(Launch { dir: [dir[0] / m, dir[1] / m], strength });
     }
 
+    /// Advance the smoothing by `dt` seconds. Call once per frame, after feeding samples.
     pub fn update(&mut self, dt: f32) {
         self.cool -= dt;
         let src = if self.has_sensor { self.raw_g } else { self.virt };
@@ -82,6 +87,7 @@ impl Motion {
             *a += (p - *a) * k;
         }
     }
+    /// Take (and clear) the pending shake, if any.
     pub fn take_launch(&mut self) -> Option<Launch> {
         self.pending.take()
     }

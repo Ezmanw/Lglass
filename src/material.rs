@@ -11,18 +11,23 @@ pub enum Shape {
 }
 
 impl Shape {
+    /// A rounded rectangle (circular corners).
     pub fn rect(cx: f32, cy: f32, w: f32, h: f32, radius: f32) -> Self {
         Shape::Rect { c: [cx, cy], half: [w * 0.5, h * 0.5], radius: radius.min(w.min(h) * 0.5), exp: 2.0 }
     }
+    /// A rounded rectangle with Apple-style continuous (squircle) corners.
     pub fn squircle(cx: f32, cy: f32, w: f32, h: f32, radius: f32) -> Self {
         Shape::Rect { c: [cx, cy], half: [w * 0.5, h * 0.5], radius: radius.min(w.min(h) * 0.5), exp: 4.0 }
     }
+    /// A pill: the radius is half the height.
     pub fn pill(cx: f32, cy: f32, w: f32, h: f32) -> Self {
         Self::rect(cx, cy, w, h, h * 0.5)
     }
+    /// A circle of radius `r`.
     pub fn circle(cx: f32, cy: f32, r: f32) -> Self {
         Self::rect(cx, cy, r * 2.0, r * 2.0, r)
     }
+    /// A tube along a quadratic Bézier; `sag` displaces the middle of the curve (a hanging rope).
     pub fn tube(a: [f32; 2], b: [f32; 2], sag: [f32; 2], radius: f32) -> Self {
         let m = [(a[0] + b[0]) * 0.5 + sag[0], (a[1] + b[1]) * 0.5 + sag[1]];
         // quadratic control point so the *curve* (not the control) is displaced by `sag`
@@ -181,18 +186,22 @@ impl Material {
             merge: 0.0,
         }
     }
+    /// Replace the tint colour and strength.
     pub fn with_tint(mut self, rgb: [f32; 3], a: f32) -> Self {
         self.tint = [rgb[0], rgb[1], rgb[2], a];
         self
     }
+    /// Set the blur level, 0 (sharp) to 1 (heavily frosted).
     pub fn with_blur(mut self, b: f32) -> Self {
         self.blur = b;
         self
     }
+    /// Set the loupe magnification (1 = none).
     pub fn with_magnify(mut self, m: f32) -> Self {
         self.magnify = m;
         self
     }
+    /// Remove the drop shadow.
     pub fn no_shadow(mut self) -> Self {
         self.shadow[0] = 0.0;
         self
@@ -213,20 +222,25 @@ pub struct Glass {
 }
 
 impl Glass {
+    /// One piece of glass built from a single shape.
     pub fn new(shape: Shape, material: Material) -> Self {
         Self { shapes: vec![shape], material, press: 0.0, touch: [0.0; 4], opacity: 1.0 }
     }
+    /// Several shapes (at most four) merged with a smooth union.
     pub fn merged(shapes: &[Shape], material: Material) -> Self {
         Self { shapes: shapes.iter().take(4).cloned().collect(), material, press: 0.0, touch: [0.0; 4], opacity: 1.0 }
     }
+    /// Set the overall opacity, 0..1 (for fades).
     pub fn opacity(mut self, o: f32) -> Self {
         self.opacity = o.clamp(0.0, 1.0);
         self
     }
+    /// Set the interaction energy, 0..1: brightens the glass and deepens the refraction.
     pub fn press(mut self, p: f32) -> Self {
         self.press = p;
         self
     }
+    /// Set the pointer glow: position, radius in px, strength.
     pub fn touch(mut self, x: f32, y: f32, r: f32, s: f32) -> Self {
         self.touch = [x, y, r, s];
         self
@@ -247,6 +261,7 @@ pub enum Platform {
 }
 
 impl Platform {
+    /// Every platform design language.
     pub const ALL: [Platform; 4] = [Platform::Apple, Platform::Fluent, Platform::Gnome, Platform::Material3];
 
     /// The native look of the platform we are compiled for / running on.
@@ -265,6 +280,7 @@ impl Platform {
         }
     }
 
+    /// Pick the design language from a browser User-Agent string (used by the web build).
     pub fn from_user_agent(ua: &str) -> Platform {
         let u = ua.to_ascii_lowercase();
         if u.contains("android") {
@@ -278,6 +294,7 @@ impl Platform {
         }
     }
 
+    /// Human-readable name of the design language.
     pub fn name(&self) -> &'static str {
         match self {
             Platform::Apple => "Liquid Glass",
@@ -287,6 +304,7 @@ impl Platform {
         }
     }
 
+    /// The glass material for this design language.
     pub fn material(&self, dark: bool) -> Material {
         match self {
             Platform::Apple => Material::liquid(dark),

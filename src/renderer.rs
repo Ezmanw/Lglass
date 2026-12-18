@@ -127,6 +127,7 @@ fn pipe(ctx: &mut dyn RenderingBackend, fs: &str, uniforms: Vec<UniformDesc>, im
 }
 
 impl GlassRenderer {
+    /// Create the renderer: compiles the shaders and allocates the quad buffers. Call once, after the GL context exists.
     pub fn new(ctx: &mut dyn RenderingBackend) -> Self {
         let u = |n: &str, t: UniformType| UniformDesc::new(n, t);
         let blit = pipe(ctx, BLIT_FS, vec![u("u_res", UniformType::Float2)], &["u_scene"], false);
@@ -216,10 +217,12 @@ impl GlassRenderer {
         let t = self.t.as_ref().expect("resize first");
         ctx.begin_pass(Some(t.scene[self.cur].pass), PassAction::Nothing);
     }
+    /// End the pass started by `begin_scene` or `overlay`.
     pub fn end_pass(&mut self, ctx: &mut dyn RenderingBackend) {
         ctx.end_render_pass();
     }
 
+    /// Draw the animated blob wallpaper (optional; any content can sit behind the glass).
     pub fn backdrop(&mut self, ctx: &mut dyn RenderingBackend, p: &BackdropParams) {
         let (w, h) = self.size;
         let b = self.quad(ctx, 0.0, 0.0, w as f32, h as f32);
