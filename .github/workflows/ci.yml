@@ -59,3 +59,26 @@ jobs:
           ls -l shots
       - uses: actions/upload-artifact@v4
         with: { name: lglass-renders, path: shots }
+
+  tag:
+    # Creates a version tag when a commit message contains `[release vX]` and everything above is green.
+    needs: [check, wasm, render]
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag this commit
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          t=$(printf '%s' "$MSG" | sed -n 's/.*\[release \(v[0-9A-Za-z._-]*\)\].*/\1/p' | head -1)
+          [ -n "$t" ] || { echo "no valid [release vX] marker"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$t" >/dev/null 2>&1; then
+            echo "tag $t already exists; leaving it alone"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$t" -m "Lglass $t"
+          git push origin "$t"
+          echo "created $t at $(git rev-parse --short HEAD)"
