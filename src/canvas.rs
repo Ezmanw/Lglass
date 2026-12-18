@@ -241,6 +241,24 @@ impl Canvas {
         width
     }
 
+    /// Fill a polygon that is star-shaped around `center` (triangle fan). Edges are not anti-aliased,
+    /// so draw it *under* whatever outlines it (e.g. thick strings) rather than relying on its own edge.
+    pub fn poly(&mut self, ctx: &mut dyn RenderingBackend, pts: &[[f32; 2]], center: [f32; 2], col: Color) {
+        let n = pts.len();
+        if n < 3 {
+            return;
+        }
+        for i in 0..n {
+            if self.verts.len() / 4 >= MAX_QUADS - 1 {
+                self.flush(ctx);
+            }
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            // solid mode: a huge half-size makes the SDF fully inside, so alpha is 1 everywhere on the triangle
+            let v = |pos: [f32; 2]| V { pos, loc: [0.0, 0.0], col, p0: [1.0e4, 1.0e4, 0.0, 0.0], p1: [0.0; 4] };
+            self.verts.extend_from_slice(&[v(center), v(a), v(b), v(b)]);
+        }
+    }
+
     /// Draw one character scaled so its ink fills a `w` x `h` rectangle centred on (cx, cy).
     /// `max_stretch` limits how much wider than its natural proportions it may become (1.0 = never
     /// distort; ~1.3 lets round letters fill a square box). The glyph is rasterised at a quantised
