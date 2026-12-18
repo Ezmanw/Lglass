@@ -211,8 +211,8 @@ void main(){
   vec2 L = vec2(cos(u_c.z), sin(u_c.z));
   float facing = dot(g, L);
   // rim light: confined to the bezel edge; intensity follows |n . L| (both lit sides, as Apple's)
-  float w1 = max(1.0 * dpi, 0.8);
-  float rim = exp(-s / w1) * 0.9 + exp(-s / (w1 * 5.0)) * 0.18;
+  float w1 = max(1.15 * dpi, 0.9);
+  float rim = exp(-s / w1) * 0.95 + exp(-s / (w1 * 6.0)) * 0.26;
   float spec = rim * pow(abs(facing), 1.6) * u_c.y * (1.0 + 0.6*press);
   // highlight picks up the backdrop's colour (the documented "specular saturation")
   vec3 hl = mix(vec3(1.0), clamp(col * 2.2 + 0.25, 0.0, 1.0), 0.25);
