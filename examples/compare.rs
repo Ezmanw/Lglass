@@ -48,7 +48,10 @@ impl EventHandler for App {
         self.n += 1;
         if self.n == 4 {
             let (w, h, px) = self.r.read_pixels(&mut *self.ctx);
+            #[cfg(not(target_arch = "wasm32"))]
             save_png(&self.out, w, h, &px).unwrap();
+            #[cfg(target_arch = "wasm32")]
+            let _ = (&self.out, w, h, &px);
             window::quit();
         }
     }

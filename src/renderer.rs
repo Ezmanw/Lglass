@@ -327,7 +327,7 @@ impl GlassRenderer {
             }
             // Default bezel: as wide as the thinnest feature allows (capped) — scaled to dpi in shader.
             if m.bezel <= 0.0 {
-                u.a[2] = (min_bezel / dpi * 0.62).min(30.0).max(2.0);
+                u.a[2] = (min_bezel / dpi * 0.62).clamp(2.0, 30.0);
             } else {
                 u.a[2] = m.bezel.min(min_bezel / dpi);
             }

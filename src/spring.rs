@@ -198,3 +198,81 @@ impl Interactive {
         (self.pos.pos(), w, h)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(mut s: Spring, secs: f32) -> (Spring, f32) {
+        let mut peak: f32 = s.x;
+        for _ in 0..(secs * 240.0) as i32 {
+            s.step(1.0 / 240.0);
+            peak = peak.max(s.x);
+        }
+        (s, peak)
+    }
+
+    #[test]
+    fn critically_damped_never_overshoots() {
+        let mut s = Spring::new(0.0, SpringCfg::SMOOTH);
+        s.set(1.0);
+        let (s, peak) = run(s, 3.0);
+        assert!(peak <= 1.001, "overshot to {peak}");
+        assert!(s.settled());
+    }
+
+    #[test]
+    fn underdamped_overshoots_then_settles() {
+        let mut s = Spring::new(0.0, SpringCfg::BOUNCY);
+        s.set(1.0);
+        let (s, peak) = run(s, 4.0);
+        assert!(peak > 1.15, "expected a bounce, peak {peak}");
+        assert!(s.settled());
+    }
+
+    #[test]
+    fn stable_for_huge_timesteps() {
+        let mut s = Spring::new(0.0, SpringCfg::ROPE);
+        s.set(1.0);
+        for _ in 0..200 {
+            s.step(0.5); // a stalled frame must not explode the simulation
+        }
+        assert!(s.x.is_finite() && s.x.abs() < 5.0);
+    }
+
+    #[test]
+    fn impulse_and_snap() {
+        let mut s = Spring::new(2.0, SpringCfg::SNAPPY);
+        s.impulse(10.0);
+        s.step(0.05);
+        assert!(s.x > 2.0);
+        s.snap(7.0);
+        assert!(s.settled() && s.x == 7.0);
+    }
+
+    #[test]
+    fn spring_rect_follows_target() {
+        let mut r = SpringRect::new([0.0, 0.0, 10.0, 10.0], SpringCfg::SMOOTH);
+        r.set([100.0, 50.0, 40.0, 20.0]);
+        for _ in 0..600 {
+            r.step(1.0 / 120.0);
+        }
+        let g = r.get();
+        assert!((g[0] - 100.0).abs() < 0.1 && (g[3] - 20.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn interactive_grows_on_press_and_returns() {
+        let mut it = Interactive::new();
+        for _ in 0..120 {
+            it.update(1.0 / 60.0, (50.0, 50.0), (50.0, 50.0), true, true);
+        }
+        assert!(it.press.x > 0.9);
+        let (_, w, h) = it.jelly(0.2);
+        assert!(w > 1.15 && h > 1.15);
+        for _ in 0..240 {
+            it.update(1.0 / 60.0, (50.0, 50.0), (50.0, 50.0), false, false);
+        }
+        assert!(it.press.x.abs() < 0.02);
+    }
+}

@@ -75,12 +75,68 @@ impl Motion {
         self.cool -= dt;
         let src = if self.has_sensor { self.raw_g } else { self.virt };
         let k = 1.0 - (-dt * 10.0).exp();
-        for i in 0..2 {
-            self.gravity[i] += (src[i] - self.gravity[i]) * k;
-            self.accel[i] += (self.prev_a[i] - self.accel[i]) * k;
+        for (g, s) in self.gravity.iter_mut().zip(src) {
+            *g += (s - *g) * k;
+        }
+        for (a, p) in self.accel.iter_mut().zip(self.prev_a) {
+            *a += (p - *a) * k;
         }
     }
     pub fn take_launch(&mut self) -> Option<Launch> {
         self.pending.take()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upright_phone_points_gravity_down_the_screen() {
+        let mut m = Motion::new();
+        // portrait, upright: the accelerometer reads +1 g along the device's up axis
+        m.feed_gravity(0.0, 9.81, 0.0);
+        for _ in 0..120 {
+            m.update(1.0 / 60.0);
+        }
+        assert!(m.has_sensor);
+        assert!(m.gravity[1] > 0.95 && m.gravity[0].abs() < 0.05, "{:?}", m.gravity);
+    }
+
+    #[test]
+    fn tilting_right_pulls_gravity_right() {
+        let mut m = Motion::new();
+        m.feed_gravity(-4.0, 8.0, 0.0); // right edge lowered
+        for _ in 0..120 {
+            m.update(1.0 / 60.0);
+        }
+        assert!(m.gravity[0] > 0.3);
+    }
+
+    #[test]
+    fn a_jolt_launches_once_then_cools_down() {
+        let mut m = Motion::new();
+        m.feed_accel(0.0, 0.0, 1.0);
+        m.feed_accel(1.5, 0.0, 1.0);
+        let l = m.take_launch().expect("jolt should launch");
+        assert!(l.strength > 0.5 && l.dir[0] > 0.9);
+        m.feed_accel(-1.5, 0.0, 1.0); // immediately again: still cooling down
+        assert!(m.take_launch().is_none());
+        for _ in 0..60 {
+            m.update(1.0 / 60.0);
+        }
+        m.feed_accel(1.6, 0.0, 1.0);
+        assert!(m.take_launch().is_some());
+    }
+
+    #[test]
+    fn virtual_tilt_is_used_without_a_sensor() {
+        let mut m = Motion::new();
+        m.virtual_tilt(0.8, -0.5);
+        for _ in 0..120 {
+            m.update(1.0 / 60.0);
+        }
+        assert!(!m.has_sensor);
+        assert!((m.gravity[0] - 0.8).abs() < 0.02 && (m.gravity[1] + 0.5).abs() < 0.02);
     }
 }

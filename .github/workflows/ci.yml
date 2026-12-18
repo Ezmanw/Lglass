@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - uses: Swatinem/rust-cache@v2
+      - name: Build (all targets)
+        run: cargo build --all-targets
+      - name: Tests (springs, motion, materials)
+        run: cargo test
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Builds without the GPU feature (springs / materials / motion only)
+        run: cargo build --no-default-features
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+      - name: Library + demo compile for WebGL
+        run: cargo build --examples --target wasm32-unknown-unknown
+
+  render:
+    # Renders the demo headlessly on software GL: proves the shaders compile and draw, and keeps a screenshot.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install a software GL stack
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libx11-6 libxi6 libxcursor1
+      - name: Build examples
+        run: cargo build --release --examples
+      - name: Render every platform material
+        run: |
+          mkdir -p shots
+          for p in apple fluent gnome m3; do
+            xvfb-run -a -s "-screen 0 1280x800x24" ./target/release/examples/demo --shot shots/demo_$p.png $p
+          done
+          xvfb-run -a -s "-screen 0 1280x800x24" ./target/release/examples/compare --shot shots/compare.png
+          ls -l shots
+      - uses: actions/upload-artifact@v4
+        with: { name: lglass-renders, path: shots }

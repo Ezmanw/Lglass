@@ -54,8 +54,8 @@ impl EventHandler for Demo {
         let m_ = (self.mouse.0, self.mouse.1);
         let bd = BackdropParams {
             time: self.t,
-            base: [0.012, 0.055, 0.038],
-            blobs: [[0.03, 0.30, 0.18, 0.95], [0.05, 0.38, 0.23, 0.9], [0.02, 0.21, 0.16, 0.9], [0.09, 0.32, 0.13, 0.7]],
+            base: [0.03, 0.035, 0.045],
+            blobs: [[0.0; 4]; 4],
             blob_size: 0.42,
             motion: 1.0,
             grid: 0.0,
@@ -102,7 +102,10 @@ impl EventHandler for Demo {
         if self.frames == 6 {
             if let Some(p) = self.shot.clone() {
                 let (w, h, px) = self.r.read_pixels(&mut *self.ctx);
+                #[cfg(not(target_arch = "wasm32"))]
                 save_png(&p, w, h, &px).unwrap();
+                #[cfg(target_arch = "wasm32")]
+                let _ = (&p, w, h, &px);
                 window::quit();
             }
         }

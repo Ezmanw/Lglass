@@ -296,3 +296,58 @@ impl Platform {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tube_bounds_contain_the_whole_curve() {
+        let t = Shape::tube([0.0, 0.0], [100.0, 0.0], [0.0, 30.0], 5.0);
+        let b = t.bounds();
+        assert!(b[0] <= -5.0 && b[2] >= 105.0);
+        // the curve sags 30px, so the box must reach at least that far down
+        assert!(b[3] >= 30.0, "{b:?}");
+    }
+
+    #[test]
+    fn rect_helpers_clamp_the_radius() {
+        if let Shape::Rect { radius, .. } = Shape::rect(0.0, 0.0, 40.0, 10.0, 999.0) {
+            assert_eq!(radius, 5.0);
+        } else {
+            panic!("expected a rect");
+        }
+        assert!(matches!(Shape::pill(0.0, 0.0, 40.0, 10.0), Shape::Rect { radius, .. } if radius == 5.0));
+    }
+
+    #[test]
+    fn user_agents_map_to_platforms() {
+        assert_eq!(Platform::from_user_agent("Mozilla/5.0 (Linux; Android 14; Pixel 8)"), Platform::Material3);
+        assert_eq!(Platform::from_user_agent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), Platform::Apple);
+        assert_eq!(Platform::from_user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), Platform::Fluent);
+        assert_eq!(Platform::from_user_agent("Mozilla/5.0 (X11; Linux x86_64)"), Platform::Gnome);
+    }
+
+    #[test]
+    fn materials_are_physically_sane() {
+        for p in Platform::ALL {
+            for dark in [false, true] {
+                let m = p.material(dark);
+                assert!(m.ior >= 1.0 && m.ior < 2.5);
+                assert!((0.0..=1.0).contains(&m.blur));
+                assert!(m.tint.iter().all(|c| (0.0..=1.0).contains(c)));
+                assert!(m.refraction >= 0.0 && m.saturation > 0.0);
+            }
+        }
+        // only Liquid Glass actually refracts at full strength
+        assert!(Platform::Apple.material(true).refraction > Platform::Gnome.material(true).refraction);
+    }
+
+    #[test]
+    fn glass_builders_cap_merged_shapes_at_four() {
+        let shapes: Vec<Shape> = (0..9).map(|i| Shape::circle(i as f32 * 10.0, 0.0, 4.0)).collect();
+        let g = Glass::merged(&shapes, Material::default()).opacity(2.0);
+        assert_eq!(g.shapes.len(), 4);
+        assert_eq!(g.opacity, 1.0);
+    }
+}

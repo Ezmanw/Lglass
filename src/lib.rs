@@ -8,6 +8,8 @@
 //! * [`material`] – materials per platform design language (Liquid Glass, Fluent, Adwaita, Material 3).
 //! * [`motion`] – gyro/accelerometer gravity + shake/launch detection (with desktop fallback).
 //! * [`canvas`] – batched 2D shapes + text drawn into the same targets.
+#![allow(clippy::too_many_arguments)]
+
 pub mod material;
 pub mod motion;
 pub mod spring;
